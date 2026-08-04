@@ -38,6 +38,11 @@ export function ConcertList({ concerts }: { concerts: Concert[] }) {
                 <div>
                   <h2 className="card-title text-xl">{concert.concert_name}</h2>
                   <p className="text-base-content/70">{concert.artist}</p>
+                  {concert.opening_acts && (
+                    <p className="text-sm text-base-content/60 mt-1">
+                      Opening: {concert.opening_acts}
+                    </p>
+                  )}
                   <p className="text-sm text-base-content/60 mt-1">
                     {concert.venue} · {concert.city}, {concert.state}
                   </p>
@@ -93,6 +98,13 @@ export function ConcertList({ concerts }: { concerts: Concert[] }) {
                       </span>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {concert.favorite_song_live && (
+                <div className="rounded-box bg-base-200/70 p-3 text-sm">
+                  <span className="font-medium">Favorite song live: </span>
+                  {concert.favorite_song_live}
                 </div>
               )}
 

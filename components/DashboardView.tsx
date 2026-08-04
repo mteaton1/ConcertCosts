@@ -92,11 +92,33 @@ export function DashboardView({ concerts }: { concerts: Concert[] }) {
           ? `${c.concert_name.slice(0, 14)}…`
           : c.concert_name,
       fullName: c.concert_name,
+      artist: c.artist,
       total,
       fun: toNumber(c.fun_rating),
       funPer100: calcFunPerHundred(c.fun_rating, total) ?? 0,
     };
   });
+
+  const ranking = [...concerts]
+    .sort((a, b) => {
+      const funDiff = toNumber(b.fun_rating) - toNumber(a.fun_rating);
+      if (funDiff !== 0) return funDiff;
+      return a.concert_name.localeCompare(b.concert_name);
+    })
+    .map((c, index) => {
+      const labelBase = `${c.concert_name}${c.artist ? ` — ${c.artist}` : ""}`;
+      return {
+        rank: index + 1,
+        name:
+          labelBase.length > 28 ? `${labelBase.slice(0, 26)}…` : labelBase,
+        fullName: c.concert_name,
+        artist: c.artist,
+        fun: toNumber(c.fun_rating),
+        fill: CHART_COLORS[index % CHART_COLORS.length],
+      };
+    });
+
+  const rankingChartHeight = Math.max(280, ranking.length * 44);
 
   return (
     <div className="space-y-6">
@@ -144,6 +166,81 @@ export function DashboardView({ concerts }: { concerts: Concert[] }) {
         />
       </div>
 
+      <div className="card bg-base-100 shadow-md">
+        <div className="card-body gap-4">
+          <div>
+            <h3 className="card-title text-base">Concert ranking by fun rating</h3>
+            <p className="text-sm text-base-content/60">
+              Every show ranked from highest to lowest fun score.
+            </p>
+          </div>
+
+          <ol className="space-y-2">
+            {ranking.map((entry) => (
+              <li
+                key={`${entry.rank}-${entry.fullName}`}
+                className="flex items-center gap-3 rounded-box bg-base-200/70 px-3 py-2"
+              >
+                <span
+                  className={`badge badge-lg font-bold ${
+                    entry.rank === 1
+                      ? "badge-warning"
+                      : entry.rank === 2
+                        ? "badge-ghost"
+                        : entry.rank === 3
+                          ? "badge-accent"
+                          : "badge-outline"
+                  }`}
+                >
+                  #{entry.rank}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate">{entry.fullName}</div>
+                  <div className="text-xs text-base-content/60 truncate">
+                    {entry.artist}
+                  </div>
+                </div>
+                <div className="font-semibold text-primary whitespace-nowrap">
+                  {entry.fun}/10
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div style={{ height: rankingChartHeight }} className="w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={ranking}
+                layout="vertical"
+                margin={{ left: 8, right: 16, top: 8, bottom: 8 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" opacity={0.3} horizontal={false} />
+                <XAxis type="number" domain={[0, 10]} ticks={[0, 2, 4, 6, 8, 10]} />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={140}
+                  tick={{ fontSize: 12 }}
+                />
+                <Tooltip
+                  formatter={(v) => [`${v}/10`, "Fun rating"]}
+                  labelFormatter={(_, payload) => {
+                    const row = payload?.[0]?.payload;
+                    if (!row) return "";
+                    return `#${row.rank} ${row.fullName}`;
+                  }}
+                />
+                <Bar dataKey="fun" name="Fun rating" radius={[0, 4, 4, 0]}>
+                  {ranking.map((entry) => (
+                    <Cell key={`rank-bar-${entry.rank}`} fill={entry.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <ChartCard title="Spending by cost category">
           <ResponsiveContainer width="100%" height="100%">
@@ -182,22 +279,6 @@ export function DashboardView({ concerts }: { concerts: Concert[] }) {
                 }
               />
               <Bar dataKey="total" name="Total cost" fill="#c084fc" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartCard>
-
-        <ChartCard title="Fun rating by concert">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={byConcert} margin={{ bottom: 40 }}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-              <XAxis dataKey="name" angle={-25} textAnchor="end" interval={0} height={60} />
-              <YAxis domain={[0, 10]} />
-              <Tooltip
-                labelFormatter={(_, payload) =>
-                  payload?.[0]?.payload?.fullName ?? ""
-                }
-              />
-              <Bar dataKey="fun" name="Fun rating" fill="#f472b6" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>

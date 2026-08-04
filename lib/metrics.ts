@@ -18,6 +18,8 @@ export type Concert = {
   travel_cost: number;
   other_cost: number;
   fun_rating: number;
+  opening_acts: string | null;
+  favorite_song_live: string | null;
   notes: string | null;
   created_at: string;
 };

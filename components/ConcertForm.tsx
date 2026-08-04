@@ -22,6 +22,8 @@ const emptyForm = {
   travel_cost: "0",
   other_cost: "0",
   fun_rating: "7",
+  opening_acts: "",
+  favorite_song_live: "",
   notes: "",
 };
 
@@ -111,6 +113,8 @@ export function ConcertForm() {
       travel_cost: Number(form.travel_cost) || 0,
       other_cost: Number(form.other_cost) || 0,
       fun_rating: Math.min(10, Math.max(1, Number(form.fun_rating) || 1)),
+      opening_acts: form.opening_acts.trim() || null,
+      favorite_song_live: form.favorite_song_live.trim() || null,
       notes: form.notes.trim() || null,
     };
 
@@ -165,6 +169,19 @@ export function ConcertForm() {
                 placeholder="The Band Name"
               />
             </Field>
+            <div className="sm:col-span-2">
+              <Field
+                label="Opening act(s)"
+                helper="Optional — list openers, separated by commas if there’s more than one"
+              >
+                <input
+                  className="input input-bordered w-full"
+                  value={form.opening_acts}
+                  onChange={(e) => update("opening_acts", e.target.value)}
+                  placeholder="Opener One, Opener Two"
+                />
+              </Field>
+            </div>
             <Field label="Venue">
               <input
                 className="input input-bordered w-full"
@@ -222,7 +239,7 @@ export function ConcertForm() {
               />
             </Field>
             <div className="sm:col-span-2">
-              <Field label="Notes" helper="Optional — setlist favorites, friends, vibes…">
+              <Field label="Notes" helper="Optional — friends you went with, vibes, memorable moments…">
                 <textarea
                   className="textarea textarea-bordered w-full min-h-24"
                   value={form.notes}
@@ -231,6 +248,23 @@ export function ConcertForm() {
               </Field>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="card bg-base-100 shadow-md">
+        <div className="card-body">
+          <h2 className="card-title text-lg">Favorite song live</h2>
+          <p className="text-sm text-base-content/60 -mt-1 mb-2">
+            What song hit the hardest that night? Optional, but great for remembering the show.
+          </p>
+          <Field label="Favorite song from the live set">
+            <input
+              className="input input-bordered w-full"
+              value={form.favorite_song_live}
+              onChange={(e) => update("favorite_song_live", e.target.value)}
+              placeholder="e.g. Encore — Song Title"
+            />
+          </Field>
         </div>
       </div>
 
