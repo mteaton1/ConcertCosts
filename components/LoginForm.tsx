@@ -5,6 +5,14 @@ import { createClient } from "@/lib/supabase/client";
 import { ThemeSelector } from "@/components/ThemeSelector";
 import { Music2 } from "lucide-react";
 
+function errMessage(err: unknown): string {
+  if (err && typeof err === "object" && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  if (err instanceof Error) return err.message;
+  return "Something went wrong.";
+}
+
 export function LoginForm() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
@@ -19,45 +27,64 @@ export function LoginForm() {
     setMessage(null);
     setLoading(true);
 
-    if (
-      !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    ) {
-      setError(
-        "Supabase keys are missing. In Vercel → Project Settings → Environment Variables, add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then Redeploy."
-      );
-      setLoading(false);
-      return;
-    }
-
-    const supabase = createClient();
-
     try {
+      if (
+        !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+        !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      ) {
+        throw new Error(
+          "Supabase keys are missing on this deploy. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Vercel, then Redeploy."
+        );
+      }
+
+      const supabase = createClient();
+
       if (mode === "signup") {
-        const { error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-        });
-        if (signUpError) throw signUpError;
+        const signUpResult = await Promise.race([
+          supabase.auth.signUp({ email, password }),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () => reject(new Error("Sign up timed out. Please try again.")),
+              12000
+            )
+          ),
+        ]);
+        if (signUpResult.error) throw signUpResult.error;
         setMessage(
           "Account created! If email confirmation is on, check your inbox. Otherwise you can log in now."
         );
         setMode("login");
-        setLoading(false);
         return;
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (signInError) throw signInError;
+      const signInResult = await Promise.race([
+        supabase.auth.signInWithPassword({ email, password }),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "Login timed out. Check your password, or wait a moment and try again."
+                )
+              ),
+            12000
+          )
+        ),
+      ]);
 
-      // Full page load so auth cookies are definitely sent to middleware.
-      window.location.assign("/dashboard");
+      if (signInResult.error) throw signInResult.error;
+      if (!signInResult.data.session) {
+        throw new Error(
+          "No session was created. Your email may still need confirmation."
+        );
+      }
+
+      // Full navigation so cookies are sent on the next request.
+      window.location.href = "/dashboard";
       return;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      setError(errMessage(err));
+    } finally {
       setLoading(false);
     }
   }
@@ -147,18 +174,20 @@ export function LoginForm() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     minLength={6}
-                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
                     placeholder="At least 6 characters"
                   />
                 </div>
 
                 {error && (
-                  <div className="alert alert-error text-sm py-2">
+                  <div className="alert alert-error text-sm py-3 font-medium">
                     <span>{error}</span>
                   </div>
                 )}
                 {message && (
-                  <div className="alert alert-success text-sm py-2">
+                  <div className="alert alert-success text-sm py-3">
                     <span>{message}</span>
                   </div>
                 )}

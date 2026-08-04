@@ -3,16 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
   try {
-    let supabaseResponse = NextResponse.next({
-      request,
-    });
+    let supabaseResponse = NextResponse.next({ request });
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-    if (!url || !key) {
-      return supabaseResponse;
-    }
+    if (!url || !key) return supabaseResponse;
 
     const supabase = createServerClient(url, key, {
       cookies: {
@@ -23,9 +18,7 @@ export async function updateSession(request: NextRequest) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
-          supabaseResponse = NextResponse.next({
-            request,
-          });
+          supabaseResponse = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           );
@@ -33,32 +26,22 @@ export async function updateSession(request: NextRequest) {
       },
     });
 
-    // Prefer cookie session for routing so Edge middleware cannot hang
-    // waiting on a network call to Supabase Auth.
+    // Cookie-only check — never await a network auth call in middleware.
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    const user = session?.user ?? null;
-
-    // Still refresh tokens when a session exists (best-effort, timed).
-    if (session) {
-      await Promise.race([
-        supabase.auth.getUser(),
-        new Promise((resolve) => setTimeout(resolve, 2500)),
-      ]).catch(() => null);
-    }
 
     const path = request.nextUrl.pathname;
     const isAuthPage = path === "/login" || path === "/";
     const isPublic = isAuthPage || path.startsWith("/auth");
 
-    if (!user && !isPublic) {
+    if (!session?.user && !isPublic) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/login";
       return NextResponse.redirect(redirectUrl);
     }
 
-    if (user && isAuthPage) {
+    if (session?.user && isAuthPage) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/dashboard";
       return NextResponse.redirect(redirectUrl);
