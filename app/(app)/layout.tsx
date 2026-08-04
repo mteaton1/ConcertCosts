@@ -7,15 +7,18 @@ export default async function AuthenticatedLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) {
+    if (!user) {
+      redirect("/login");
+    }
+
+    return <AppShell email={user.email ?? "Signed in"}>{children}</AppShell>;
+  } catch {
     redirect("/login");
   }
-
-  const email = user.email ?? "Signed in";
-  return <AppShell email={email}>{children}</AppShell>;
 }
