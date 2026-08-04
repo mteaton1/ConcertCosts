@@ -10,7 +10,6 @@ export async function updateSession(request: NextRequest) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    // Avoid crashing the whole site if Vercel env vars are missing.
     if (!url || !key) {
       return supabaseResponse;
     }
@@ -34,9 +33,20 @@ export async function updateSession(request: NextRequest) {
       },
     });
 
+    // Prefer cookie session for routing so Edge middleware cannot hang
+    // waiting on a network call to Supabase Auth.
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
+
+    // Still refresh tokens when a session exists (best-effort, timed).
+    if (session) {
+      await Promise.race([
+        supabase.auth.getUser(),
+        new Promise((resolve) => setTimeout(resolve, 2500)),
+      ]).catch(() => null);
+    }
 
     const path = request.nextUrl.pathname;
     const isAuthPage = path === "/login" || path === "/";
@@ -48,7 +58,7 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(redirectUrl);
     }
 
-    if (user && (path === "/login" || path === "/")) {
+    if (user && isAuthPage) {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = "/dashboard";
       return NextResponse.redirect(redirectUrl);
@@ -56,7 +66,6 @@ export async function updateSession(request: NextRequest) {
 
     return supabaseResponse;
   } catch {
-    // Never take down the whole deployment because of auth middleware errors.
     return NextResponse.next({ request });
   }
 }
